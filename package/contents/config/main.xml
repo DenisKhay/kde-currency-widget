@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/2.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/2.0
+      http://www.kde.org/standards/kcfg/2.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="fromCurrency" type="String">
+      <default>USD</default>
+    </entry>
+    <entry name="toCurrency" type="String">
+      <default>RUB</default>
+    </entry>
+    <entry name="refreshMinutes" type="Int">
+      <default>30</default>
+    </entry>
+    <entry name="chartDays" type="Int">
+      <default>30</default>
+    </entry>
+    <entry name="bgOpacity" type="Int">
+      <default>55</default>
+    </entry>
+  </group>
+</kcfg>
