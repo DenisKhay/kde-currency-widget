@@ -82,15 +82,11 @@ Item {
 
             // Left: rate display
             ColumnLayout {
-                spacing: 2
+                Layout.alignment: Qt.AlignTop
+                spacing: 1
                 PlasmaComponents.Label {
-                    text: "1 " + root.fromCurrency + " ="
-                    opacity: 0.6
-                    font.pixelSize: Math.max(11, root.height * 0.07)
-                }
-                PlasmaComponents.Label {
-                    text: root.loading ? "..." : (root.hasError ? "Error" : root.currentRate.toFixed(2) + " " + root.toCurrency)
-                    font.pixelSize: Math.max(16, root.height * 0.12)
+                    text: root.loading ? "..." : (root.hasError ? "Error" : "1" + root.fromCurrency + " = " + root.currentRate.toFixed(2) + " " + root.toCurrency)
+                    font.pixelSize: Math.max(14, root.height * 0.1)
                     font.bold: true
                 }
                 PlasmaComponents.Label {
@@ -104,6 +100,8 @@ Item {
 
             // Right: period selector tabs
             Row {
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: 7
                 spacing: 2
                 Repeater {
                     model: root.periods
@@ -161,7 +159,7 @@ Item {
 
                     if (root.chartData.length < 2) return;
 
-                    var padding = { top: 25, bottom: 30, left: 40, right: 40 };
+                    var padding = { top: 20, bottom: 18, left: 10, right: 10 };
                     var w = width - padding.left - padding.right;
                     var h = height - padding.top - padding.bottom;
                     var range = root.chartMax - root.chartMin;
@@ -171,6 +169,25 @@ Item {
 
                     function xFor(i) { return padding.left + (i / (n - 1)) * w; }
                     function yFor(rate) { return padding.top + h - ((rate - root.chartMin) / range) * h; }
+
+                    // Weekend vertical lines (only for 1W and 1M)
+                    if (root.chartDays <= 30) {
+                        ctx.strokeStyle = "#e91e78";
+                        ctx.globalAlpha = 0.25;
+                        ctx.lineWidth = 2;
+                        for (var wi = 0; wi < n; wi++) {
+                            var dp = root.chartData[wi].date.split("-");
+                            var dayOfWeek = new Date(parseInt(dp[0]), parseInt(dp[1]) - 1, parseInt(dp[2])).getDay();
+                            if (dayOfWeek === 0 || dayOfWeek === 6) {
+                                var wx = xFor(wi);
+                                ctx.beginPath();
+                                ctx.moveTo(wx, padding.top);
+                                ctx.lineTo(wx, height - padding.bottom);
+                                ctx.stroke();
+                            }
+                        }
+                        ctx.globalAlpha = 1.0;
+                    }
 
                     // Gradient fill under line
                     var gradient = ctx.createLinearGradient(0, padding.top, 0, height - padding.bottom);
@@ -217,8 +234,8 @@ Item {
                     ctx.fillStyle = PlasmaCore.Theme.textColor;
                     ctx.globalAlpha = 0.5;
                     ctx.textAlign = "right";
-                    ctx.fillText(root.chartMax.toFixed(1), width - padding.right, padding.top - 5);
-                    ctx.fillText(root.chartMin.toFixed(1), width - padding.right, height - padding.bottom - 5);
+                    ctx.fillText(root.chartMax.toFixed(1), width - 2, padding.top - 5);
+                    ctx.fillText(root.chartMin.toFixed(1), width - 2, height - padding.bottom - 5);
                     ctx.globalAlpha = 1.0;
 
                     // X-axis date labels
@@ -281,7 +298,7 @@ Item {
 
                 property real targetX: {
                     if (root.hoveredIndex < 0 || root.chartData.length < 2) return 0;
-                    var padding = 40;
+                    var padding = 10;
                     var w = chartArea.width - padding * 2;
                     var n = root.chartData.length;
                     return padding + (root.hoveredIndex / (n - 1)) * w;
@@ -300,7 +317,9 @@ Item {
                         var d = root.chartData[root.hoveredIndex];
                         var parts = d.date.split("-");
                         var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-                        return d.rate.toFixed(2) + "  " + months[parseInt(parts[1]) - 1] + " " + parseInt(parts[2]);
+                        var days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+                        var dow = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2])).getDay();
+                        return d.rate.toFixed(2) + "  " + days[dow] + ", " + months[parseInt(parts[1]) - 1] + " " + parseInt(parts[2]);
                     }
                 }
             }
@@ -315,7 +334,7 @@ Item {
                 onMouseXChanged: {
                     if (!containsMouse) return;
                     if (root.chartData.length < 2) return;
-                    var padding = 40;
+                    var padding = 10;
                     var w = chartArea.width - padding * 2;
                     var n = root.chartData.length;
                     var relX = mouseX - padding;
@@ -446,7 +465,13 @@ Item {
         if (points.length < 2) return;
 
         points.sort(function(a, b) { return a.date < b.date ? -1 : 1; });
+        points = fillMissingDates(points);
 
+        min = Infinity; max = -Infinity;
+        for (var fi = 0; fi < points.length; fi++) {
+            if (points[fi].rate < min) min = points[fi].rate;
+            if (points[fi].rate > max) max = points[fi].rate;
+        }
         var rangePad = (max - min) * 0.1;
         root.chartMin = min - rangePad;
         root.chartMax = max + rangePad;
@@ -503,6 +528,12 @@ Item {
                         if (rate < min) min = rate;
                         if (rate > max) max = rate;
                     }
+                    points = root.fillMissingDates(points);
+                    min = Infinity; max = -Infinity;
+                    for (var fi = 0; fi < points.length; fi++) {
+                        if (points[fi].rate < min) min = points[fi].rate;
+                        if (points[fi].rate > max) max = points[fi].rate;
+                    }
                     var rangePad = (max - min) * 0.1;
                     root.chartMin = min - rangePad;
                     root.chartMax = max + rangePad;
@@ -528,6 +559,29 @@ Item {
     }
 
     function padZ(n) { return (n < 10 ? "0" : "") + n; }
+
+    // Fill missing dates (weekends/holidays) by carrying forward the last known rate
+    function fillMissingDates(points) {
+        if (points.length < 2) return points;
+        var byDate = {};
+        for (var i = 0; i < points.length; i++)
+            byDate[points[i].date] = points[i].rate;
+
+        var filled = [];
+        var startParts = points[0].date.split("-");
+        var d = new Date(parseInt(startParts[0]), parseInt(startParts[1]) - 1, parseInt(startParts[2]));
+        var endParts = points[points.length - 1].date.split("-");
+        var end = new Date(parseInt(endParts[0]), parseInt(endParts[1]) - 1, parseInt(endParts[2]));
+        var lastRate = points[0].rate;
+
+        while (d <= end) {
+            var key = dateToStr(d);
+            if (byDate[key] !== undefined) lastRate = byDate[key];
+            filled.push({ date: key, rate: lastRate });
+            d.setDate(d.getDate() + 1);
+        }
+        return filled;
+    }
 
     // ── Refresh timer ──
     Timer {
